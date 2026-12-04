@@ -1,17 +1,17 @@
 package com.rishi.shortener.orchestration;
 
-/** Output is set on success; detail explains a failure or block. */
-public record StageResult(StageStatus status, String output, String detail) {
+/** Output is set on success; detail explains anything else. Attempts counts agent calls. */
+public record StageResult(StageStatus status, String output, String detail, int attempts) {
 
-    static StageResult succeeded(String output) {
-        return new StageResult(StageStatus.SUCCEEDED, output, null);
+    static StageResult succeeded(String output, int attempts) {
+        return new StageResult(StageStatus.SUCCEEDED, output, null, attempts);
     }
 
-    static StageResult failed(String detail) {
-        return new StageResult(StageStatus.FAILED, null, detail);
+    static StageResult failed(String detail, int attempts) {
+        return new StageResult(StageStatus.FAILED, null, detail, attempts);
     }
 
-    static StageResult blocked(String detail) {
-        return new StageResult(StageStatus.BLOCKED, null, detail);
+    static StageResult notRun(StageStatus status, String detail) {
+        return new StageResult(status, null, detail, 0);
     }
 }
