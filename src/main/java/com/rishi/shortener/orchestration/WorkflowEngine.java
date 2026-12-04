@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -14,6 +15,7 @@ import java.util.concurrent.Future;
  * Runs a workflow in waves. Every stage whose dependencies have succeeded runs in
  * parallel, and the wave is joined before the next one is chosen. The run pauses at
  * stages needing approval, and a failure rolls back completed work and ends the run.
+ * On resume, a completed stage whose inputs have changed is run again.
  */
 public class WorkflowEngine {
 
@@ -35,24 +37,50 @@ public class WorkflowEngine {
                     markRemaining(workflow, state, StageStatus.STOPPED, "Safe stop requested");
                     break;
                 }
+                invalidateStale(workflow, state);
                 Map<Stage, Future<StageResult>> running = new LinkedHashMap<>();
                 boolean rejected = false;
                 for (Stage stage : ready(workflow, results)) {
-                    if (stage.policy().requiresApproval() && state.isRejected(stage.id())) {
-                        results.put(stage.id(), StageResult.failed("Rejected by approver", 0));
-                        rejected = true;
-                    } else if (stage.policy().requiresApproval() && !state.isApproved(stage.id())) {
-                        results.put(stage.id(), StageResult.notRun(
-                                StageStatus.AWAITING_APPROVAL, "Waiting for approval"));
-                    } else {
-                        Map<String, String> inputs = inputsFor(stage, state);
-                        running.put(stage, executor.submit(() -> execute(stage, inputs)));
+                    String id = stage.id();
+                    Map<String, String> inputs = inputsFor(stage, state);
+                    String hash = hashOf(inputs);
+                    if (stage.policy().requiresApproval()) {
+                        // A decision only counts for the inputs the approver was shown.
+                        if (!hash.equals(state.inputHashes.get(id))) {
+                            state.approved.remove(id);
+                            state.rejected.remove(id);
+                        }
+                        if (state.rejected.contains(id)) {
+                            results.put(id, StageResult.failed("Rejected by approver", 0));
+                            state.audit().record(id, EventType.FAILED, "engine", "Rejected by approver");
+                            rejected = true;
+                            continue;
+                        }
+                        if (!state.approved.contains(id)) {
+                            state.inputHashes.put(id, hash);
+                            state.awaiting.add(id);
+                            results.put(id, StageResult.notRun(
+                                    StageStatus.AWAITING_APPROVAL, "Waiting for approval"));
+                            state.audit().record(id, EventType.AWAITING_APPROVAL, "engine", "inputs " + hash);
+                            continue;
+                        }
                     }
+                    state.awaiting.remove(id);
+                    state.inputHashes.put(id, hash);
+                    running.put(stage, executor.submit(() -> execute(stage, inputs, state.audit())));
                 }
-                running.forEach((stage, future) -> results.put(stage.id(), await(future)));
+                running.forEach((stage, future) -> {
+                    StageResult result = await(future);
+                    results.put(stage.id(), result);
+                    boolean ok = result.status() == StageStatus.SUCCEEDED;
+                    state.audit().record(stage.id(), ok ? EventType.SUCCEEDED : EventType.FAILED, "engine",
+                            ok ? "inputs " + state.inputHashes.get(stage.id())
+                                    + " output " + Hashes.sha256(result.output())
+                               : result.detail());
+                });
 
                 if (results.values().stream().anyMatch(r -> r.status() == StageStatus.FAILED)) {
-                    rollBack(workflow, results);
+                    rollBack(workflow, state);
                     markRemaining(workflow, state, StageStatus.BLOCKED, "Run ended after a failure");
                     break;
                 }
@@ -64,6 +92,31 @@ public class WorkflowEngine {
         return state.results();
     }
 
+    // A stage is stale when what it would receive now differs from what it ran with.
+    private void invalidateStale(Workflow workflow, RunState state) {
+        for (Stage stage : workflow.stages()) {
+            StageResult result = state.results.get(stage.id());
+            if (result == null || result.status() != StageStatus.SUCCEEDED
+                    || !dependenciesSucceeded(stage, state.results)) {
+                continue;
+            }
+            if (!hashOf(inputsFor(stage, state)).equals(state.inputHashes.get(stage.id()))) {
+                state.results.remove(stage.id());
+                state.approved.remove(stage.id());
+                state.audit().record(stage.id(), EventType.INVALIDATED, "engine", "Inputs changed");
+            }
+        }
+    }
+
+    private String hashOf(Map<String, String> inputs) {
+        return Hashes.sha256(new TreeMap<>(inputs).toString());
+    }
+
+    private boolean dependenciesSucceeded(Stage stage, Map<String, StageResult> results) {
+        return stage.dependsOn().stream().allMatch(id ->
+                results.containsKey(id) && results.get(id).status() == StageStatus.SUCCEEDED);
+    }
+
     private boolean endsRun(StageResult result) {
         return result.status() == StageStatus.FAILED || result.status() == StageStatus.STOPPED;
     }
@@ -71,18 +124,22 @@ public class WorkflowEngine {
     private List<Stage> ready(Workflow workflow, Map<String, StageResult> results) {
         return workflow.stages().stream()
                 .filter(stage -> !results.containsKey(stage.id()))
-                .filter(stage -> stage.dependsOn().stream().allMatch(id ->
-                        results.containsKey(id) && results.get(id).status() == StageStatus.SUCCEEDED))
+                .filter(stage -> dependenciesSucceeded(stage, results))
                 .toList();
     }
 
     private void markRemaining(Workflow workflow, RunState state, StageStatus status, String detail) {
-        workflow.stages().forEach(stage ->
-                state.results.putIfAbsent(stage.id(), StageResult.notRun(status, detail)));
+        EventType type = status == StageStatus.STOPPED ? EventType.STOPPED : EventType.BLOCKED;
+        for (Stage stage : workflow.stages()) {
+            if (state.results.putIfAbsent(stage.id(), StageResult.notRun(status, detail)) == null) {
+                state.audit().record(stage.id(), type, "engine", detail);
+            }
+        }
     }
 
     // Newest work is undone first.
-    private void rollBack(Workflow workflow, Map<String, StageResult> results) {
+    private void rollBack(Workflow workflow, RunState state) {
+        Map<String, StageResult> results = state.results;
         Map<String, Stage> byId = new LinkedHashMap<>();
         workflow.stages().forEach(stage -> byId.put(stage.id(), stage));
         List<String> completed = new ArrayList<>(results.keySet());
@@ -96,21 +153,25 @@ public class WorkflowEngine {
                 undo.run();
                 results.put(id, new StageResult(StageStatus.ROLLED_BACK, result.output(),
                         "Undone after a later failure", result.attempts()));
+                state.audit().record(id, EventType.ROLLED_BACK, "engine", "");
             } catch (RuntimeException e) {
                 results.put(id, StageResult.failed("Rollback failed: " + e.getMessage(),
                         result.attempts()));
+                state.audit().record(id, EventType.FAILED, "engine", "Rollback failed: " + e.getMessage());
             }
         }
     }
 
     private Map<String, String> inputsFor(Stage stage, RunState state) {
         Map<String, String> inputs = new LinkedHashMap<>();
-        inputs.put("requirement", state.requirement());
+        if (stage.dependsOn().isEmpty()) {
+            inputs.put("requirement", state.requirement());
+        }
         stage.dependsOn().forEach(id -> inputs.put(id, state.results.get(id).output()));
         return Map.copyOf(inputs);
     }
 
-    private StageResult execute(Stage stage, Map<String, String> inputs) {
+    private StageResult execute(Stage stage, Map<String, String> inputs, AuditLog audit) {
         try {
             Optional<String> refused = stage.entryGate().check(inputs);
             if (refused.isPresent()) {
@@ -122,12 +183,15 @@ public class WorkflowEngine {
         int attempts = 0;
         StageResult last = null;
         while (attempts < stage.policy().maxAttempts()) {
+            audit.record(stage.id(), EventType.ATTEMPT_STARTED, "engine", "attempt " + (attempts + 1));
             last = attempt(stage, stage.agent(), inputs, ++attempts);
             if (last.status() == StageStatus.SUCCEEDED) {
                 return last;
             }
+            audit.record(stage.id(), EventType.ATTEMPT_FAILED, "engine", last.detail());
         }
         if (stage.policy().fallback() != null) {
+            audit.record(stage.id(), EventType.FALLBACK_STARTED, "engine", "");
             return attempt(stage, stage.policy().fallback(), inputs, ++attempts);
         }
         return last;

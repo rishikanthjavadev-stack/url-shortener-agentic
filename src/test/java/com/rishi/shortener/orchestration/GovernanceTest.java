@@ -27,7 +27,7 @@ class GovernanceTest {
         engine.resume(workflow, state);
         assertEquals(StageStatus.AWAITING_APPROVAL, state.results().get("release").status());
 
-        state.approve("release");
+        state.approve("release", "reviewer");
         engine.resume(workflow, state);
 
         assertEquals(StageStatus.SUCCEEDED, state.results().get("release").status());
@@ -41,7 +41,7 @@ class GovernanceTest {
         RunState state = new RunState("x");
         engine.resume(workflow, state);
 
-        state.reject("release");
+        state.reject("release", "reviewer");
         engine.resume(workflow, state);
 
         assertEquals(StageStatus.FAILED, state.results().get("release").status());
@@ -101,7 +101,7 @@ class GovernanceTest {
         RunState state = new RunState("x");
         Workflow workflow = new Workflow(List.of(
                 Stage.of("design", Set.of(), in -> {
-                    state.requestStop();
+                    state.requestStop("operator");
                     return "designed";
                 }),
                 Stage.of("code", Set.of("design"), in -> "built")));
