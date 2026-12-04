@@ -7,3 +7,7 @@ spring:
     hibernate:
       ddl-auto: update
     open-in-view: false
+
+shortener:
+  api-key: ${SHORTENER_API_KEY:}
+  rate-limit-per-minute: 30

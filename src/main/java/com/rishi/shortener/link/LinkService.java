@@ -15,12 +15,18 @@ public class LinkService {
     private final LinkRepository repository;
     private final ShortCodeGenerator generator;
 
-    public LinkService(LinkRepository repository, ShortCodeGenerator generator) {
+    private final UrlPolicy urlPolicy;
+
+    public LinkService(LinkRepository repository, ShortCodeGenerator generator, UrlPolicy urlPolicy) {
         this.repository = repository;
         this.generator = generator;
+        this.urlPolicy = urlPolicy;
     }
 
     public Link create(String targetUrl, Instant expiresAt) {
+        if (!urlPolicy.isAllowed(targetUrl)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "URL is not allowed");
+        }
         Instant now = Instant.now();
         Instant expiry = expiresAt != null ? expiresAt : now.plus(DEFAULT_TTL);
         return repository.save(new Link(unusedCode(), targetUrl, now, expiry));

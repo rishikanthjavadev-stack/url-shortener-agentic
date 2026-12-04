@@ -14,7 +14,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:links")
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:links",
+        "shortener.api-key=test-key"
+})
 @AutoConfigureMockMvc
 class LinkApiTest {
 
@@ -30,6 +33,7 @@ class LinkApiTest {
     @Test
     void createsLinkAndRedirectsToTarget() throws Exception {
         String body = mvc.perform(post("/api/links")
+                        .header("X-API-Key", "test-key")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"url\":\"https://example.com/page\"}"))
                 .andExpect(status().isCreated())
@@ -44,8 +48,26 @@ class LinkApiTest {
     @Test
     void rejectsNonHttpUrl() throws Exception {
         mvc.perform(post("/api/links")
+                        .header("X-API-Key", "test-key")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"url\":\"javascript:alert(1)\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsCreateWithoutApiKey() throws Exception {
+        mvc.perform(post("/api/links")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"url\":\"https://example.com\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void rejectsPrivateTarget() throws Exception {
+        mvc.perform(post("/api/links")
+                        .header("X-API-Key", "test-key")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"url\":\"http://192.168.1.10/admin\"}"))
                 .andExpect(status().isBadRequest());
     }
 
