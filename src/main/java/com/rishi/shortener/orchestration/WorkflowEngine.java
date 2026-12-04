@@ -1,10 +1,12 @@
 package com.rishi.shortener.orchestration;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -15,7 +17,8 @@ import java.util.concurrent.Future;
  * Runs a workflow in waves. Every stage whose dependencies have succeeded runs in
  * parallel, and the wave is joined before the next one is chosen. The run pauses at
  * stages needing approval, and a failure rolls back completed work and ends the run.
- * On resume, a completed stage whose inputs have changed is run again.
+ * On resume, a completed stage whose inputs have changed is run again. No stage starts
+ * while anything upstream of it, however far back, is unfinished.
  */
 public class WorkflowEngine {
 
@@ -43,7 +46,7 @@ public class WorkflowEngine {
                 for (Stage stage : ready(workflow, results)) {
                     String id = stage.id();
                     Map<String, String> inputs = inputsFor(stage, state);
-                    String hash = hashOf(inputs);
+                    String hash = fingerprint(workflow, stage, state);
                     if (stage.policy().requiresApproval()) {
                         // A decision only counts for the inputs the approver was shown.
                         if (!hash.equals(state.inputHashes.get(id))) {
@@ -97,10 +100,10 @@ public class WorkflowEngine {
         for (Stage stage : workflow.stages()) {
             StageResult result = state.results.get(stage.id());
             if (result == null || result.status() != StageStatus.SUCCEEDED
-                    || !dependenciesSucceeded(stage, state.results)) {
+                    || !upstreamSucceeded(workflow, stage, state.results)) {
                 continue;
             }
-            if (!hashOf(inputsFor(stage, state)).equals(state.inputHashes.get(stage.id()))) {
+            if (!fingerprint(workflow, stage, state).equals(state.inputHashes.get(stage.id()))) {
                 state.results.remove(stage.id());
                 state.approved.remove(stage.id());
                 state.audit().record(stage.id(), EventType.INVALIDATED, "engine", "Inputs changed");
@@ -108,12 +111,33 @@ public class WorkflowEngine {
         }
     }
 
-    private String hashOf(Map<String, String> inputs) {
-        return Hashes.sha256(new TreeMap<>(inputs).toString());
+    // An approval covers everything upstream, so approval stages are fingerprinted on
+    // all of it. Other stages only depend on what they are handed.
+    private String fingerprint(Workflow workflow, Stage stage, RunState state) {
+        TreeMap<String, String> seen = new TreeMap<>(inputsFor(stage, state));
+        if (stage.policy().requiresApproval()) {
+            upstreamOf(workflow, stage).forEach(id -> seen.put(id, state.results.get(id).output()));
+        }
+        return Hashes.sha256(seen.toString());
     }
 
-    private boolean dependenciesSucceeded(Stage stage, Map<String, StageResult> results) {
-        return stage.dependsOn().stream().allMatch(id ->
+    private Set<String> upstreamOf(Workflow workflow, Stage stage) {
+        Set<String> found = new HashSet<>(stage.dependsOn());
+        boolean grew = true;
+        while (grew) {
+            grew = false;
+            for (Stage other : workflow.stages()) {
+                if (found.contains(other.id())) {
+                    grew |= found.addAll(other.dependsOn());
+                }
+            }
+        }
+        return found;
+    }
+
+    private boolean upstreamSucceeded(Workflow workflow, Stage stage,
+            Map<String, StageResult> results) {
+        return upstreamOf(workflow, stage).stream().allMatch(id ->
                 results.containsKey(id) && results.get(id).status() == StageStatus.SUCCEEDED);
     }
 
@@ -124,7 +148,7 @@ public class WorkflowEngine {
     private List<Stage> ready(Workflow workflow, Map<String, StageResult> results) {
         return workflow.stages().stream()
                 .filter(stage -> !results.containsKey(stage.id()))
-                .filter(stage -> dependenciesSucceeded(stage, results))
+                .filter(stage -> upstreamSucceeded(workflow, stage, results))
                 .toList();
     }
 
