@@ -1,0 +1,9 @@
+spring:
+  application:
+    name: url-shortener
+  datasource:
+    url: jdbc:h2:file:./data/shortener
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
