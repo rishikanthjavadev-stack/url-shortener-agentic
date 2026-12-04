@@ -3,6 +3,7 @@ package com.rishi.shortener.link;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -69,6 +70,25 @@ class LinkApiTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"url\":\"http://192.168.1.10/admin\"}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void countsClicksAndReportsStats() throws Exception {
+        Instant now = Instant.now();
+        repository.save(new Link("counted", "https://example.com", now, now.plusSeconds(60)));
+
+        mvc.perform(get("/counted")).andExpect(status().isFound());
+        mvc.perform(get("/counted")).andExpect(status().isFound());
+
+        mvc.perform(get("/api/links/counted/stats").header("X-API-Key", "test-key"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.clicks").value(2))
+                .andExpect(jsonPath("$.lastAccessedAt").isNotEmpty());
+    }
+
+    @Test
+    void statsRequireApiKey() throws Exception {
+        mvc.perform(get("/api/links/counted/stats")).andExpect(status().isUnauthorized());
     }
 
     @Test

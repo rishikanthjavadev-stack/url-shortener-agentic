@@ -32,13 +32,25 @@ public class LinkService {
         return repository.save(new Link(unusedCode(), targetUrl, now, expiry));
     }
 
-    public Link resolve(String code) {
-        Link link = repository.findByCode(code)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown link"));
+    /** Looks up a link for redirecting and counts the visit. */
+    public Link visit(String code) {
+        Link link = find(code);
         if (link.isExpiredAt(Instant.now())) {
             throw new ResponseStatusException(HttpStatus.GONE, "Link has expired");
         }
+        repository.recordClick(code, Instant.now());
         return link;
+    }
+
+    public LinkStats stats(String code) {
+        Link link = find(code);
+        return new LinkStats(link.getCode(), link.getClickCount(),
+                link.getLastAccessedAt(), link.getExpiresAt());
+    }
+
+    private Link find(String code) {
+        return repository.findByCode(code)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown link"));
     }
 
     // The unique constraint on the column is the final guard if two requests race.

@@ -30,10 +30,15 @@ public class LinkController {
                 .body(new LinkResponse(link.getCode(), shortUrl.toString(), link.getExpiresAt()));
     }
 
+    @GetMapping("/api/links/{code}/stats")
+    public LinkStats stats(@PathVariable String code) {
+        return service.stats(code);
+    }
+
     // 302 rather than 301 so browsers keep coming back and clicks can be counted.
     @GetMapping("/{code:[A-Za-z0-9]{7}}")
     public ResponseEntity<Void> redirect(@PathVariable String code) {
-        Link link = service.resolve(code);
+        Link link = service.visit(code);
         return ResponseEntity.status(HttpStatus.FOUND)
                 .location(URI.create(link.getTargetUrl()))
                 .build();

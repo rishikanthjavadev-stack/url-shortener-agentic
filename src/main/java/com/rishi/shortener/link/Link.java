@@ -7,6 +7,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import org.hibernate.annotations.ColumnDefault;
 
 @Entity
 @Table(name = "links")
@@ -27,6 +28,13 @@ public class Link {
 
     @Column(nullable = false)
     private Instant expiresAt;
+
+    // The default lets the column be added to a table that already has rows.
+    @Column(nullable = false)
+    @ColumnDefault("0")
+    private long clickCount;
+
+    private Instant lastAccessedAt;
 
     protected Link() {
     }
@@ -52,5 +60,13 @@ public class Link {
 
     public Instant getExpiresAt() {
         return expiresAt;
+    }
+
+    public long getClickCount() {
+        return clickCount;
+    }
+
+    public Instant getLastAccessedAt() {
+        return lastAccessedAt;
     }
 }

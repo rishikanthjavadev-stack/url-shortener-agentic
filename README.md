@@ -17,6 +17,10 @@ Create a link:
       -H "Content-Type: application/json" \
       -d '{"url":"https://example.com"}'
 
+Click counts for a link:
+
+    curl -H "X-API-Key: $SHORTENER_API_KEY" localhost:8080/api/links/CODE/stats
+
 Without SHORTENER_API_KEY set, all /api requests are refused.
 
 See REQUIREMENTS.md for scope and assumptions.
