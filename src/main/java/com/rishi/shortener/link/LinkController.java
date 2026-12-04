@@ -1,0 +1,41 @@
+package com.rishi.shortener.link;
+
+import jakarta.validation.Valid;
+import java.net.URI;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+
+@RestController
+public class LinkController {
+
+    private final LinkService service;
+
+    public LinkController(LinkService service) {
+        this.service = service;
+    }
+
+    @PostMapping("/api/links")
+    public ResponseEntity<LinkResponse> create(@Valid @RequestBody CreateLinkRequest request) {
+        Link link = service.create(request.url(), request.expiresAt());
+        URI shortUrl = ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/{code}")
+                .build(link.getCode());
+        return ResponseEntity.created(shortUrl)
+                .body(new LinkResponse(link.getCode(), shortUrl.toString(), link.getExpiresAt()));
+    }
+
+    // 302 rather than 301 so browsers keep coming back and clicks can be counted.
+    @GetMapping("/{code:[A-Za-z0-9]{7}}")
+    public ResponseEntity<Void> redirect(@PathVariable String code) {
+        Link link = service.resolve(code);
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .location(URI.create(link.getTargetUrl()))
+                .build();
+    }
+}
