@@ -1,0 +1,66 @@
+package com.rishi.shortener.orchestration.scenario;
+
+import com.rishi.shortener.orchestration.Agent;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Rule-based stand-ins for model-backed agents, so that runs are repeatable and need no
+ * API key. They produce plans and checklists. They do not write or execute code.
+ */
+final class SimulatedAgents {
+
+    private SimulatedAgents() {
+    }
+
+    static Agent requirements() {
+        return inputs -> {
+            String requirement = inputs.get("requirement");
+            String lower = requirement.toLowerCase(Locale.ROOT);
+            StringBuilder out = new StringBuilder("Requirement: " + requirement + "\n");
+            if (lower.contains("safer") || lower.contains("better") || lower.contains("faster")) {
+                out.append("Ambiguous: no measurable goal given.\n")
+                        .append("Open questions: which risk matters most? Who is affected?\n")
+                        .append("Proposed reading: block unsafe targets and require expiry.\n");
+            } else {
+                out.append("Clear enough to design.\n");
+            }
+            return out.toString();
+        };
+    }
+
+    static Agent design(Path sourceRoot) {
+        return inputs -> {
+            String requirements = inputs.get("requirements");
+            if (requirements.contains("custom aliases")) {
+                List<String> impacted = ImpactAnalyzer.impactedFiles(sourceRoot);
+                return "Change to existing code.\nImpacted files: " + String.join(", ", impacted)
+                        + "\nAPI: optional alias field on POST /api/links; 409 if taken."
+                        + "\nData: reuse the unique code column; no migration.\n";
+            }
+            if (requirements.contains("Ambiguous")) {
+                return "Based on:\n" + requirements
+                        + "Design: tighten URL checks; keep the default expiry.\n";
+            }
+            return "Based on:\n" + requirements
+                    + "Design: REST API, links table, redirect and statistics.\n";
+        };
+    }
+
+    static Agent implementation() {
+        return inputs -> "Implementation tasks from design:\n" + inputs.get("design");
+    }
+
+    static Agent documentation() {
+        return inputs -> "Documentation notes from design:\n" + inputs.get("design");
+    }
+
+    static Agent testing(boolean passing) {
+        return inputs -> "Simulated test report\nfailed: " + (passing ? 0 : 2) + "\n";
+    }
+
+    static Agent release() {
+        return inputs -> "Release checklist: tests reviewed, docs reviewed, rollback plan noted.\n";
+    }
+}
