@@ -6,6 +6,9 @@ quality gates and human approval.
 
 - [Requirements and assumptions](REQUIREMENTS.md)
 - [Architecture and design decisions](docs/ARCHITECTURE.md)
+- [API definition](docs/openapi.yaml)
+- [Testing](docs/TESTING.md)
+- [Engineering summary](docs/SUMMARY.md)
 
 ## What is real and what is simulated
 
