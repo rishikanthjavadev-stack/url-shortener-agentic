@@ -19,7 +19,7 @@ final class DeliveryPipeline {
     private DeliveryPipeline() {
     }
 
-    static Workflow build(Path sourceRoot, boolean testsPass, Consumer<String> undone) {
+    static Workflow build(Path sourceRoot, Agent testing, Consumer<String> undone) {
         StagePolicy approval = new StagePolicy(true, 1, null, null);
         return new Workflow(List.of(
                 Stage.of("requirements", Set.of(), SimulatedAgents.requirements()),
@@ -31,10 +31,9 @@ final class DeliveryPipeline {
                 guarded("documentation", Set.of("design"), SimulatedAgents.documentation(),
                         Guardrails.noSecrets())
                         .with(new StagePolicy(false, 2, null, () -> undone.accept("documentation"))),
-                guarded("testing", Set.of("implementation", "documentation"),
-                        SimulatedAgents.testing(testsPass),
+                guarded("testing", Set.of("implementation", "documentation"), testing,
                         Guardrails.mustContain("failed: 0", "tests are failing"))
-                        .with(new StagePolicy(false, 3, null, null)),
+                        .with(new StagePolicy(false, 2, null, null)),
                 Stage.of("release", Set.of("testing"), SimulatedAgents.release()).with(approval)));
     }
 

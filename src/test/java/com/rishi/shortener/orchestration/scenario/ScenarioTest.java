@@ -32,7 +32,8 @@ class ScenarioTest {
     @Test
     void allScenariosReachRelease() {
         for (Scenario scenario : Scenario.values()) {
-            Workflow workflow = DeliveryPipeline.build(SOURCES, true, stage -> { });
+            Workflow workflow = DeliveryPipeline.build(SOURCES,
+                    SimulatedAgents.passingTests(), stage -> { });
 
             RunState state = runApproving(workflow, scenario.requirement());
 
@@ -43,7 +44,8 @@ class ScenarioTest {
     @Test
     void failingTestsRollBackEarlierWork() {
         List<String> undone = new ArrayList<>();
-        Workflow workflow = DeliveryPipeline.build(SOURCES, false, undone::add);
+        Workflow workflow = DeliveryPipeline.build(SOURCES,
+                SimulatedAgents.failingTests(), undone::add);
 
         RunState state = runApproving(workflow, Scenario.GREENFIELD.requirement());
 
