@@ -1,5 +1,6 @@
 package com.rishi.shortener.orchestration.scenario;
 
+import com.rishi.shortener.orchestration.Agent;
 import com.rishi.shortener.orchestration.AuditEvent;
 import com.rishi.shortener.orchestration.AuditLog;
 import com.rishi.shortener.orchestration.RunMetrics;
@@ -15,7 +16,10 @@ import java.util.Locale;
 import java.util.Scanner;
 
 /**
- * Console entry point. Usage: ScenarioRunner greenfield|brownfield|ambiguous [--fail-tests]
+ * Console entry point, run from the project root.
+ * Usage: ScenarioRunner greenfield|brownfield|ambiguous [--fail-tests]
+ * The testing stage runs "mvn test"; --fail-tests substitutes a failing report to
+ * demonstrate rollback.
  */
 public class ScenarioRunner {
 
@@ -25,8 +29,10 @@ public class ScenarioRunner {
             return;
         }
         Scenario scenario = Scenario.valueOf(args[0].toUpperCase(Locale.ROOT));
-        boolean testsPass = !List.of(args).contains("--fail-tests");
-        Workflow workflow = DeliveryPipeline.build(Path.of("src/main/java"), testsPass,
+        Agent testing = List.of(args).contains("--fail-tests")
+                ? SimulatedAgents.failingTests()
+                : MavenTestAgent.forProject(Path.of("."));
+        Workflow workflow = DeliveryPipeline.build(Path.of("src/main/java"), testing,
                 stage -> System.out.println("Undoing " + stage));
         RunState state = new RunState(scenario.requirement());
         WorkflowEngine engine = new WorkflowEngine();

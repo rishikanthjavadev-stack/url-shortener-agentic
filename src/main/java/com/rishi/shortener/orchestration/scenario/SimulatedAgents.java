@@ -7,7 +7,7 @@ import java.util.Locale;
 
 /**
  * Rule-based stand-ins for model-backed agents, so that runs are repeatable and need no
- * API key. They produce plans and checklists. They do not write or execute code.
+ * API key. They produce plans and checklists. They do not write code.
  */
 final class SimulatedAgents {
 
@@ -56,8 +56,12 @@ final class SimulatedAgents {
         return inputs -> "Documentation notes from design:\n" + inputs.get("design");
     }
 
-    static Agent testing(boolean passing) {
-        return inputs -> "Simulated test report\nfailed: " + (passing ? 0 : 2) + "\n";
+    static Agent passingTests() {
+        return inputs -> "Simulated test report\nfailed: 0\n";
+    }
+
+    static Agent failingTests() {
+        return inputs -> "Simulated test report\nfailed: 2\n";
     }
 
     static Agent release() {
