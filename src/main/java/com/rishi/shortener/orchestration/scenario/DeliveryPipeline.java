@@ -11,7 +11,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 /**
- * requirements, then design, then implementation and documentation in parallel,
+ * requirements, planning, design, then implementation and documentation in parallel,
  * then testing, then release. Design and release need a person's approval.
  */
 final class DeliveryPipeline {
@@ -24,7 +24,9 @@ final class DeliveryPipeline {
         StagePolicy approval = new StagePolicy(true, 1, null, null);
         return new Workflow(List.of(
                 Stage.of("requirements", Set.of(), SimulatedAgents.requirements()),
-                guarded("design", Set.of("requirements"), SimulatedAgents.design(sourceRoot),
+                Stage.of("planning", Set.of("requirements"), SimulatedAgents.planning()),
+                guarded("design", Set.of("requirements", "planning"),
+                        SimulatedAgents.design(sourceRoot),
                         Guardrails.noPersonalData())
                         .with(approval),
                 guarded("implementation", Set.of("design"), SimulatedAgents.implementation(),

@@ -1,7 +1,7 @@
 # url-shortener-agentic
 
 A URL shortener, plus a small orchestrator that takes a requirement through
-requirements, design, implementation, documentation, testing and release, with
+requirements, planning, design, implementation, documentation, testing and release, with
 quality gates and human approval.
 
 - [Requirements and assumptions](REQUIREMENTS.md)
@@ -14,7 +14,7 @@ quality gates and human approval.
 | URL shortener API | Working service with tests |
 | Orchestrator (dependencies, gates, approvals, retries, rollback, audit, metrics) | Working, with tests |
 | Testing stage | Runs `mvn test` on this project |
-| Requirements, design, implementation, documentation, release stages | Rule-based stand-ins. No model is called and no code is generated |
+| Requirements, planning, design, implementation, documentation, release stages | Rule-based stand-ins. No model is called and no code is generated |
 | Rollback actions in the delivery pipeline | Print what would be undone |
 
 ## Setup
@@ -58,7 +58,7 @@ Without `SHORTENER_API_KEY`, every `/api` request is refused. Data is kept in `.
 | Scenario | Requirement | What to look at |
 |---|---|---|
 | `greenfield` | Build a URL shortener with create, redirect and click analytics | The full flow, with approval at design and release |
-| `brownfield` | Add custom aliases to existing short links | The design stage scans the source and lists impacted files. The change itself is not built |
+| `brownfield` | Add custom aliases to existing short links | The task list, then a design listing impacted files and the routing change. The change itself is not built |
 | `ambiguous` | Make links safer | The requirements stage flags the ambiguity and proposes a reading for a person to approve |
 
 At each approval prompt:
