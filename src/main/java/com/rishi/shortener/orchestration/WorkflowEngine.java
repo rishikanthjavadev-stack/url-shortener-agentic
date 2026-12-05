@@ -42,11 +42,19 @@ public class WorkflowEngine {
                 }
                 invalidateStale(workflow, state);
                 Map<Stage, Future<StageResult>> running = new LinkedHashMap<>();
-                boolean rejected = false;
+                boolean gateFailed = false;
                 for (Stage stage : ready(workflow, results)) {
                     String id = stage.id();
                     Map<String, String> inputs = inputsFor(stage, state);
                     String hash = fingerprint(workflow, stage, state);
+                    // Checked first, so nobody is asked to approve a stage that cannot start.
+                    Optional<String> refused = checkEntry(stage, inputs);
+                    if (refused.isPresent()) {
+                        results.put(id, StageResult.failed(refused.get(), 0));
+                        state.audit().record(id, EventType.FAILED, "engine", refused.get());
+                        gateFailed = true;
+                        continue;
+                    }
                     if (stage.policy().requiresApproval()) {
                         // A decision only counts for the inputs the approver was shown.
                         if (!hash.equals(state.inputHashes.get(id))) {
@@ -56,7 +64,7 @@ public class WorkflowEngine {
                         if (state.rejected.contains(id)) {
                             results.put(id, StageResult.failed("Rejected by approver", 0));
                             state.audit().record(id, EventType.FAILED, "engine", "Rejected by approver");
-                            rejected = true;
+                            gateFailed = true;
                             continue;
                         }
                         if (!state.approved.contains(id)) {
@@ -87,7 +95,7 @@ public class WorkflowEngine {
                     markRemaining(workflow, state, StageStatus.BLOCKED, "Run ended after a failure");
                     break;
                 }
-                if (running.isEmpty() && !rejected) {
+                if (running.isEmpty() && !gateFailed) {
                     break; // finished, or waiting for a person
                 }
             }
@@ -196,14 +204,6 @@ public class WorkflowEngine {
     }
 
     private StageResult execute(Stage stage, Map<String, String> inputs, AuditLog audit) {
-        try {
-            Optional<String> refused = stage.entryGate().check(inputs);
-            if (refused.isPresent()) {
-                return StageResult.failed("Entry gate: " + refused.get(), 0);
-            }
-        } catch (RuntimeException e) {
-            return StageResult.failed("Entry gate error: " + e.getMessage(), 0);
-        }
         int attempts = 0;
         StageResult last = null;
         while (attempts < stage.policy().maxAttempts()) {
@@ -219,6 +219,14 @@ public class WorkflowEngine {
             return attempt(stage, stage.policy().fallback(), inputs, ++attempts);
         }
         return last;
+    }
+
+    private Optional<String> checkEntry(Stage stage, Map<String, String> inputs) {
+        try {
+            return stage.entryGate().check(inputs).map(reason -> "Entry gate: " + reason);
+        } catch (RuntimeException e) {
+            return Optional.of("Entry gate error: " + e.getMessage());
+        }
     }
 
     // Fallback output goes through the same exit gate as the main agent.

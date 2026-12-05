@@ -33,7 +33,7 @@ class ScenarioTest {
     void allScenariosReachRelease() {
         for (Scenario scenario : Scenario.values()) {
             Workflow workflow = DeliveryPipeline.build(SOURCES,
-                    SimulatedAgents.passingTests(), stage -> { });
+                    SimulatedAgents.passingTests(), SimulatedAgents.documentation(), stage -> { });
 
             RunState state = runApproving(workflow, scenario.requirement());
 
@@ -45,13 +45,35 @@ class ScenarioTest {
     void failingTestsRollBackEarlierWork() {
         List<String> undone = new ArrayList<>();
         Workflow workflow = DeliveryPipeline.build(SOURCES,
-                SimulatedAgents.failingTests(), undone::add);
+                SimulatedAgents.failingTests(), SimulatedAgents.documentation(), undone::add);
 
         RunState state = runApproving(workflow, Scenario.GREENFIELD.requirement());
 
         assertEquals(StageStatus.FAILED, state.results().get("testing").status());
         assertEquals(StageStatus.BLOCKED, state.results().get("release").status());
         assertEquals(2, undone.size());
+    }
+
+    @Test
+    void documentationFallsBackAndIsFlagged() {
+        Workflow workflow = DeliveryPipeline.build(SOURCES, SimulatedAgents.passingTests(),
+                SimulatedAgents.failingDocumentation(), stage -> { });
+
+        RunState state = runApproving(workflow, Scenario.GREENFIELD.requirement());
+
+        assertEquals(3, state.results().get("documentation").attempts());
+        assertEquals(true, state.results().get("release").output().contains("follow up"));
+    }
+
+    @Test
+    void designThatCollectsPersonalDataIsRefused() {
+        Workflow workflow = DeliveryPipeline.build(SOURCES, SimulatedAgents.passingTests(),
+                SimulatedAgents.documentation(), stage -> { });
+
+        RunState state = runApproving(workflow, "Store the IP address of every click");
+
+        assertEquals(StageStatus.FAILED, state.results().get("design").status());
+        assertEquals(false, Guardrails.noPersonalData().check("Do not store IP addresses.").isPresent());
     }
 
     @Test
