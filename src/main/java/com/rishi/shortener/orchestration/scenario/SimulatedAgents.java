@@ -22,11 +22,43 @@ final class SimulatedAgents {
             if (lower.contains("safer") || lower.contains("better") || lower.contains("faster")) {
                 out.append("Ambiguous: no measurable goal given.\n")
                         .append("Open questions: which risk matters most? Who is affected?\n")
-                        .append("Proposed reading: block unsafe targets and require expiry.\n");
+                        .append("Proposed reading: block more unsafe targets; keep the default expiry.\n");
             } else {
                 out.append("Clear enough to design.\n");
             }
             return out.toString();
+        };
+    }
+
+    /** Breaks the requirement into tasks, each naming the tasks it waits for. */
+    static Agent planning() {
+        return inputs -> {
+            String requirements = inputs.get("requirements");
+            if (requirements.contains("custom aliases")) {
+                return """
+                        T1 Accept and validate an optional alias (after: none)
+                        T2 Return 409 when the alias is taken (after: T1)
+                        T3 Let the redirect route match aliases (after: T1)
+                        T4 Test aliases, clashes and existing links (after: T2, T3)
+                        T5 Update the API description (after: T2, T3)
+                        """;
+            }
+            if (requirements.contains("Ambiguous")) {
+                return """
+                        T1 Confirm which risk the requester means (after: none)
+                        T2 Check resolved addresses in the URL policy (after: T1)
+                        T3 Test names that resolve to private addresses (after: T2)
+                        T4 Document what is now blocked (after: T2)
+                        """;
+            }
+            return """
+                    T1 Link table and repository (after: none)
+                    T2 Create and redirect API (after: T1)
+                    T3 URL policy, API key and rate limit (after: T2)
+                    T4 Click counts and statistics (after: T2)
+                    T5 Tests (after: T3, T4)
+                    T6 Setup and API documentation (after: T3, T4)
+                    """;
         };
     }
 
@@ -37,11 +69,12 @@ final class SimulatedAgents {
                 List<String> impacted = ImpactAnalyzer.impactedFiles(sourceRoot);
                 return "Change to existing code.\nImpacted files: " + String.join(", ", impacted)
                         + "\nAPI: optional alias field on POST /api/links; 409 if taken."
-                        + "\nData: reuse the unique code column; no migration.\n";
+                        + "\nRouting: redirect matches only 7-character codes today and must widen."
+                        + "\nData: reuse the unique code column (16 characters); no migration.\n";
             }
             if (requirements.contains("Ambiguous")) {
                 return "Based on:\n" + requirements
-                        + "Design: tighten URL checks; keep the default expiry.\n";
+                        + "Design: check resolved addresses in the URL policy; keep the default expiry.\n";
             }
             return "Based on:\n" + requirements
                     + "Design: REST API, links table, redirect and statistics.\n";

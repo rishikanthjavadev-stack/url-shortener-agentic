@@ -77,6 +77,19 @@ class ScenarioTest {
     }
 
     @Test
+    void everyScenarioIsBrokenIntoDependentTasks() {
+        for (Scenario scenario : Scenario.values()) {
+            Workflow workflow = DeliveryPipeline.build(SOURCES, SimulatedAgents.passingTests(),
+                    SimulatedAgents.documentation(), stage -> { });
+
+            RunState state = runApproving(workflow, scenario.requirement());
+            String plan = state.results().get("planning").output();
+
+            assertEquals(true, plan.startsWith("T1 ") && plan.contains("(after: T"));
+        }
+    }
+
+    @Test
     void secretsInOutputAreRefused() {
         assertEquals(true, Guardrails.noSecrets().check("password = hunter2hunter2").isPresent());
         assertEquals(false, Guardrails.noSecrets().check("the API key header is required").isPresent());

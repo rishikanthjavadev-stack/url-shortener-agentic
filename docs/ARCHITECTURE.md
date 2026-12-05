@@ -23,7 +23,9 @@ Java with no framework, so it can be tested without starting the application.
 
 ```mermaid
 flowchart LR
-    R[requirements] --> D[design<br/>compliance check, approval]
+    R[requirements] --> P[planning<br/>task list]
+    P --> D[design<br/>compliance check, approval]
+    R --> D
     D --> I[implementation<br/>secret check]
     D --> W[documentation<br/>secret check, fallback]
     I --> T[testing<br/>real mvn test]
