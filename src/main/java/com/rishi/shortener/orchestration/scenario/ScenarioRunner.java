@@ -17,22 +17,26 @@ import java.util.Scanner;
 
 /**
  * Console entry point, run from the project root.
- * Usage: ScenarioRunner greenfield|brownfield|ambiguous [--fail-tests]
+ * Usage: ScenarioRunner greenfield|brownfield|ambiguous [--fail-tests] [--fail-docs]
  * The testing stage runs "mvn test"; --fail-tests substitutes a failing report to
- * demonstrate rollback.
+ * demonstrate rollback; --fail-docs makes the documentation agent fail to demonstrate
+ * retry and fallback.
  */
 public class ScenarioRunner {
 
     public static void main(String[] args) throws IOException {
         if (args.length == 0) {
-            System.out.println("Usage: greenfield|brownfield|ambiguous [--fail-tests]");
+            System.out.println("Usage: greenfield|brownfield|ambiguous [--fail-tests] [--fail-docs]");
             return;
         }
         Scenario scenario = Scenario.valueOf(args[0].toUpperCase(Locale.ROOT));
         Agent testing = List.of(args).contains("--fail-tests")
                 ? SimulatedAgents.failingTests()
                 : MavenTestAgent.forProject(Path.of("."));
-        Workflow workflow = DeliveryPipeline.build(Path.of("src/main/java"), testing,
+        Agent documentation = List.of(args).contains("--fail-docs")
+                ? SimulatedAgents.failingDocumentation()
+                : SimulatedAgents.documentation();
+        Workflow workflow = DeliveryPipeline.build(Path.of("src/main/java"), testing, documentation,
                 stage -> System.out.println("Undoing " + stage));
         RunState state = new RunState(scenario.requirement());
         WorkflowEngine engine = new WorkflowEngine();

@@ -23,12 +23,13 @@ Java with no framework, so it can be tested without starting the application.
 
 ```mermaid
 flowchart LR
-    R[requirements] --> D[design<br/>approval]
+    R[requirements] --> D[design<br/>compliance check, approval]
     D --> I[implementation<br/>secret check]
-    D --> W[documentation<br/>secret check]
+    D --> W[documentation<br/>secret check, fallback]
     I --> T[testing<br/>real mvn test]
     W --> T
-    T --> L[release<br/>approval]
+    T --> L[release<br/>entry gate, approval]
+    W --> L
 ```
 
 ## Orchestration model
@@ -59,8 +60,9 @@ a policy: approval needed, maximum attempts, fallback agent and undo action.
 | Audit | Append-only entries, each hashing the one before it |
 | Metrics | Success rate, retries, fallbacks, rollbacks, mean time to recovery and end-to-end time, derived from the audit log |
 
-The engine also supports entry gates and fallback agents, but the
-delivery pipeline does not configure them.
+Release has an entry gate: it needs a passing test report and documentation. Entry gates
+are checked before anyone is asked to approve. If the documentation agent fails twice, a
+basic template is used and marked for review.
 
 ### Guardrails
 
@@ -68,6 +70,7 @@ delivery pipeline does not configure them.
 |---|---|
 | Security | Implementation and documentation output is refused if it looks like it holds a secret |
 | Quality | Release cannot start unless the test run reports no failures |
+| Compliance | A design that collects personal data such as IP addresses is refused (keyword check) |
 | Change control | A person approves the design and the release |
 
 ## Decisions and trade-offs

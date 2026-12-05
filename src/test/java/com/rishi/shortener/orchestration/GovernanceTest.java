@@ -2,6 +2,7 @@ package com.rishi.shortener.orchestration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.Optional;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -110,5 +111,16 @@ class GovernanceTest {
 
         assertEquals(StageStatus.SUCCEEDED, state.results().get("design").status());
         assertEquals(StageStatus.STOPPED, state.results().get("code").status());
+    }
+
+    @Test
+    void entryGateRefusesBeforeAnyoneIsAskedToApprove() {
+        Stage release = new Stage("release", Set.of(), in -> Optional.of("not ready"),
+                in -> "released", Gate.open(), new StagePolicy(true, 1, null, null));
+
+        var results = new WorkflowEngine().run(new Workflow(List.of(release)), "r");
+
+        assertEquals(StageStatus.FAILED, results.get("release").status());
+        assertEquals("Entry gate: not ready", results.get("release").detail());
     }
 }

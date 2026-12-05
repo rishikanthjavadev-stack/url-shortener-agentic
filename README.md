@@ -70,5 +70,10 @@ At each approval prompt:
 Add `--fail-tests` to see a failing test stage, retry and rollback. It substitutes a
 failing report instead of breaking real tests.
 
+Add `--fail-docs` to see retries and the documentation fallback.
+
+To see the compliance rule, answer `c` at the design prompt, enter
+`Store the IP address of every click`, then approve the new design. It is refused.
+
 Each run writes its audit log to `runs/<scenario>-audit.log` and prints reliability
 figures.

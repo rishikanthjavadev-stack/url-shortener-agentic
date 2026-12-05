@@ -56,6 +56,17 @@ final class SimulatedAgents {
         return inputs -> "Documentation notes from design:\n" + inputs.get("design");
     }
 
+    /** Fallback when the documentation agent fails. Marked so the approver notices. */
+    static Agent basicDocumentation() {
+        return inputs -> "NEEDS REVIEW: basic template used.\n" + inputs.get("design");
+    }
+
+    static Agent failingDocumentation() {
+        return inputs -> {
+            throw new IllegalStateException("documentation agent unavailable (simulated)");
+        };
+    }
+
     static Agent passingTests() {
         return inputs -> "Simulated test report\nfailed: 0\n";
     }
@@ -65,6 +76,11 @@ final class SimulatedAgents {
     }
 
     static Agent release() {
-        return inputs -> "Release checklist: tests reviewed, docs reviewed, rollback plan noted.\n";
+        return inputs -> {
+            String docs = inputs.get("documentation").startsWith("NEEDS REVIEW")
+                    ? "basic docs only, follow up"
+                    : "docs present";
+            return "Release checklist: tests passed, " + docs + ", rollback plan noted.\n";
+        };
     }
 }
