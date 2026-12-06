@@ -1,5 +1,6 @@
 package com.rishi.shortener.link;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -14,6 +15,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:links",
@@ -44,6 +46,52 @@ class LinkApiTest {
         mvc.perform(get("/" + code))
                 .andExpect(status().isFound())
                 .andExpect(header().string("Location", "https://example.com/page"));
+    }
+
+    private ResultActions createWithAlias(String alias)
+            throws Exception {
+        return mvc.perform(post("/api/links")
+                .header("X-API-Key", "test-key")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"url\":\"https://example.com/docs\",\"alias\":\"" + alias + "\"}"));
+    }
+
+    @Test
+    void createsLinkWithCustomAliasAndRedirects() throws Exception {
+        createWithAlias("my-docs")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value("my-docs"));
+
+        mvc.perform(get("/my-docs"))
+                .andExpect(status().isFound())
+                .andExpect(header().string("Location", "https://example.com/docs"));
+    }
+
+    @Test
+    void takenAliasIsRefusedWithConflict() throws Exception {
+        createWithAlias("taken-one").andExpect(status().isCreated());
+
+        createWithAlias("taken-one").andExpect(status().isConflict());
+    }
+
+    @Test
+    void reservedAndMalformedAliasesAreRefused() throws Exception {
+        createWithAlias("api").andExpect(status().isBadRequest());
+        createWithAlias("ab").andExpect(status().isBadRequest());
+        createWithAlias("has space").andExpect(status().isBadRequest());
+        createWithAlias("far-too-long-for-the-column").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void generatedCodesStillWorkWithoutAnAlias() throws Exception {
+        String body = mvc.perform(post("/api/links")
+                        .header("X-API-Key", "test-key")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"url\":\"https://example.com\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        assertEquals(7, json.readTree(body).get("code").asText().length());
     }
 
     @Test

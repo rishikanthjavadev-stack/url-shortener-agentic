@@ -69,7 +69,7 @@ final class SimulatedAgents {
                 List<String> impacted = ImpactAnalyzer.impactedFiles(sourceRoot);
                 return "Change to existing code.\nImpacted files: " + String.join(", ", impacted)
                         + "\nAPI: optional alias field on POST /api/links; 409 if taken."
-                        + "\nRouting: redirect matches only 7-character codes today and must widen."
+                        + "\nRouting: the redirect route must accept alias characters and lengths."
                         + "\nData: reuse the unique code column (16 characters); no migration.\n";
             }
             if (requirements.contains("Ambiguous")) {

@@ -86,6 +86,7 @@ basic template is used and marked for review.
 | Rule-based agents | Repeatable runs, no API key | Little real reasoning; no generated code |
 | 302, not 301 | Browsers return each time, so clicks are counted | More load on the service |
 | Random 7-character codes | Hard to guess, no counter to coordinate | Needs a uniqueness check |
+| Custom aliases share the code column (3 to 16 characters) | One lookup path and no data migration | Aliases and generated codes share a namespace; a few names are reserved |
 | Click count updated in the database | Concurrent clicks are not lost | A write on every redirect |
 | H2 file database | No setup for the reviewer | Not suitable for several instances |
 
