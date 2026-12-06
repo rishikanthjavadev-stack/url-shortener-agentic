@@ -2,7 +2,7 @@
 
     mvn clean test
 
-57 tests, also run by GitHub Actions on each pull request. They use in-memory databases, so they do not touch `./data`.
+61 tests, also run by GitHub Actions on each pull request. They use in-memory databases, so they do not touch `./data`.
 
 ## What is covered
 
@@ -18,6 +18,7 @@
 | ReplanningGovernanceTest | 2 | No approval or release while something upstream is unfinished |
 | ScenarioTest | 7 | Three scenarios reach release with task lists, rollback, documentation fallback, compliance and secret checks, impact scan |
 | MavenTestAgentTest | 4 | Reading test totals, untrustworthy builds, timeout |
+| StageControlsTest | 4 | Attempt timeout, growing retry waits, invalid timing, approval wait cancelled when another stage fails |
 
 Link tests run through Spring and MockMvc. Orchestrator tests are plain JUnit with
 small in-line agents. The scenario tests use a stand-in test agent, because running

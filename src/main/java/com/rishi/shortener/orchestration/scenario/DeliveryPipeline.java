@@ -6,6 +6,7 @@ import com.rishi.shortener.orchestration.Stage;
 import com.rishi.shortener.orchestration.StagePolicy;
 import com.rishi.shortener.orchestration.Workflow;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -15,6 +16,9 @@ import java.util.function.Consumer;
  * then testing, then release. Design and release need a person's approval.
  */
 final class DeliveryPipeline {
+
+    private static final Duration STAGE_TIMEOUT = Duration.ofSeconds(30);
+    private static final Duration RETRY_BACKOFF = Duration.ofMillis(300);
 
     private DeliveryPipeline() {
     }
@@ -31,13 +35,15 @@ final class DeliveryPipeline {
                         .with(approval),
                 guarded("implementation", Set.of("design"), SimulatedAgents.implementation(),
                         Guardrails.noSecrets())
-                        .with(new StagePolicy(false, 2, null, () -> undone.accept("implementation"))),
+                        .with(new StagePolicy(false, 2, null, () -> undone.accept("implementation"))
+                                .withRetryTiming(STAGE_TIMEOUT, RETRY_BACKOFF)),
                 guarded("documentation", Set.of("design"), documentation, Guardrails.noSecrets())
                         .with(new StagePolicy(false, 2, SimulatedAgents.basicDocumentation(),
-                                () -> undone.accept("documentation"))),
+                                () -> undone.accept("documentation"))
+                                .withRetryTiming(STAGE_TIMEOUT, RETRY_BACKOFF)),
                 guarded("testing", Set.of("implementation", "documentation"), testing,
                         Guardrails.mustContain("failed: 0", "tests are failing"))
-                        .with(new StagePolicy(false, 2, null, null)),
+                        .with(new StagePolicy(false, 2, null, null).withRetryTiming(null, RETRY_BACKOFF)),
                 new Stage("release", Set.of("testing", "documentation"), Guardrails.readyToRelease(),
                         SimulatedAgents.release(), Gate.open(), approval)));
     }

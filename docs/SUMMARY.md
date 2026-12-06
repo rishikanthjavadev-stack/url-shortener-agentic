@@ -59,7 +59,7 @@ shared API key, 30-day default expiry, no personal data in analytics.
   which stages run.
 - Re-planning re-runs affected stages; it does not add or remove stages.
 - Rollback actions in the pipeline only report what would be undone.
-- Run state is in memory, and only the test run has a timeout.
+- Run state is in memory. Timeouts cover only some stages and cannot kill an agent that ignores interruption.
 
 ## Use of AI
 
@@ -70,4 +70,4 @@ requests.
 ## With more time
 
 Build custom aliases through the pipeline, add model-backed agents for requirements
-and design, persist run state, add stage timeouts.
+and design, persist run state, put timeouts on every stage.

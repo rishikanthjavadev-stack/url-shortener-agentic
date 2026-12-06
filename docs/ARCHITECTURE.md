@@ -53,7 +53,8 @@ a policy: approval needed, maximum attempts, fallback agent and undo action.
 
 | Concern | How it is handled |
 |---|---|
-| Retries | Bounded by `maxAttempts`; no delay between attempts |
+| Retries | Bounded by `maxAttempts`. An optional backoff waits before the next attempt and doubles each time |
+| Timeouts | An optional timeout per attempt. A late agent is abandoned and the attempt fails; one that ignores interruption keeps running in the background |
 | Fallback | Runs once after the last attempt, through the same exit gate |
 | Safe stop | Checked between waves, so running stages finish |
 | Context and lineage | Stage outputs are kept in run state; the audit log records input and output hashes |
@@ -97,11 +98,11 @@ basic template is used and marked for review.
   are not limited.
 - The hash chain shows edits to past entries. It does not stop someone who can rewrite
   the whole log, or notice entries removed from the end.
-- Only the test command has a timeout. Other stages could hang a run.
+- Timeouts are set on implementation and documentation only, and cannot stop an agent that ignores interruption. Planning, design, release and the test stage have none (the test command has its own).
 
 ## Next steps toward production
 
 Persist run state, start stages as soon as their own dependencies finish, add stage
-timeouts and retry backoff, use PostgreSQL with Flyway, cache redirects and batch click
+timeouts on every stage, use PostgreSQL with Flyway, cache redirects and batch click
 updates, and replace the stand-in agents with model-backed ones behind the same
 `Agent` interface and gates.

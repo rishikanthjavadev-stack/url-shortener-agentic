@@ -1,5 +1,6 @@
 package com.rishi.shortener.orchestration;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -12,11 +13,14 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * Runs a workflow in waves. Every stage whose dependencies have succeeded runs in
  * parallel, and the wave is joined before the next one is chosen. The run pauses at
  * stages needing approval, and a failure rolls back completed work and ends the run.
+ * Each attempt of a stage can have a timeout, and retries can wait between attempts.
  * On resume, a completed stage whose inputs have changed is run again. No stage starts
  * while anything upstream of it, however far back, is unfinished.
  */
@@ -92,6 +96,9 @@ public class WorkflowEngine {
 
                 if (results.values().stream().anyMatch(r -> r.status() == StageStatus.FAILED)) {
                     rollBack(workflow, state);
+                    // A stage still waiting for approval can no longer be approved.
+                    results.values().removeIf(r -> r.status() == StageStatus.AWAITING_APPROVAL);
+                    state.awaiting.clear();
                     markRemaining(workflow, state, StageStatus.BLOCKED, "Run ended after a failure");
                     break;
                 }
@@ -213,12 +220,48 @@ public class WorkflowEngine {
                 return last;
             }
             audit.record(stage.id(), EventType.ATTEMPT_FAILED, "engine", last.detail());
+            if (attempts < stage.policy().maxAttempts() && !pause(stage.policy(), attempts)) {
+                return StageResult.failed("Interrupted", attempts);
+            }
         }
         if (stage.policy().fallback() != null) {
             audit.record(stage.id(), EventType.FALLBACK_STARTED, "engine", "");
             return attempt(stage, stage.policy().fallback(), inputs, ++attempts);
         }
         return last;
+    }
+
+    // Waits backoff, then twice that, and so on. False if the thread was interrupted.
+    private boolean pause(StagePolicy policy, int failedAttempts) {
+        if (policy.backoff().isZero()) {
+            return true;
+        }
+        try {
+            Thread.sleep(policy.backoff().multipliedBy(1L << Math.min(failedAttempts - 1, 20)));
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    // An agent that ignores interruption is abandoned, not stopped, once its time is up.
+    private String runAgent(Agent agent, Map<String, String> inputs, Duration timeout)
+            throws Exception {
+        if (timeout == null) {
+            return agent.run(inputs);
+        }
+        ExecutorService worker = Executors.newVirtualThreadPerTaskExecutor();
+        Future<String> future = worker.submit(() -> agent.run(inputs));
+        try {
+            return future.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            throw new IllegalStateException("timed out after " + timeout);
+        } catch (ExecutionException e) {
+            throw e.getCause() instanceof Exception cause ? cause : e;
+        } finally {
+            worker.shutdownNow();
+        }
     }
 
     private Optional<String> checkEntry(Stage stage, Map<String, String> inputs) {
@@ -232,7 +275,7 @@ public class WorkflowEngine {
     // Fallback output goes through the same exit gate as the main agent.
     private StageResult attempt(Stage stage, Agent agent, Map<String, String> inputs, int number) {
         try {
-            String output = agent.run(inputs);
+            String output = runAgent(agent, inputs, stage.policy().timeout());
             if (output == null) {
                 return StageResult.failed("Agent returned no output", number);
             }
