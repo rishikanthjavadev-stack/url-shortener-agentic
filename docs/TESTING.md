@@ -2,14 +2,14 @@
 
     mvn clean test
 
-65 tests, also run by GitHub Actions on each pull request. They use in-memory databases, so they do not touch `./data`.
+66 tests, also run by GitHub Actions on each pull request. They use in-memory databases, so they do not touch `./data`.
 
 ## What is covered
 
 | Test class | Tests | Covers |
 |---|---|---|
 | LinkApiTest | 12 | Create, redirect, statistics, API key, bad and private URLs, unknown and expired links, custom aliases (create, taken, reserved, malformed) |
-| UrlPolicyTest | 17 | Allowed targets; blocked schemes, hosts, address ranges and numeric IP forms |
+| UrlPolicyTest | 18 | Allowed targets; blocked schemes, hosts, address ranges and numeric IP forms |
 | RateLimitInterceptorTest | 1 | Limit reached, then reset in the next window |
 | ShortenerApplicationTest | 1 | The application starts |
 | WorkflowEngineTest | 5 | Output passing, parallel stages, failed gates, cycles, unknown dependencies |

@@ -38,6 +38,8 @@ human approval at the risky points.
 | T7 | Audit log, metrics, re-planning | T5 |
 | T8 | Three scenarios | T3, T4, T6, T7 |
 | T9 | Documentation and final summary | T8 |
+| T10 | Stage timeouts and retry backoff | T6 |
+| T11 | Custom aliases (the brownfield change) | T2, T8 |
 
 T3 and T4 can run in parallel, as can the shortener (T2 to T4) and the orchestrator (T5 to T7).
 

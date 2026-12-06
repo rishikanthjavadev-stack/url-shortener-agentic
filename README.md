@@ -62,7 +62,7 @@ Without `SHORTENER_API_KEY`, every `/api` request is refused. Data is kept in `.
 | Scenario | Requirement | What to look at |
 |---|---|---|
 | `greenfield` | Build a URL shortener with create, redirect and click analytics | The full flow, with approval at design and release |
-| `brownfield` | Add custom aliases to existing short links | The task list, then a design listing impacted files and the routing change. The pipeline plans the change but does not write it. Custom aliases were then implemented by hand in a separate pull request |
+| `brownfield` | Add custom aliases to existing short links | The task list, then a design listing impacted files and the routing change. The pipeline plans the change but does not write it. Custom aliases were then added in a separate pull request, not by the pipeline |
 | `ambiguous` | Make links safer | The requirements stage flags the ambiguity and proposes a reading for a person to approve |
 
 At each approval prompt:

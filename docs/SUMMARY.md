@@ -13,6 +13,8 @@ The work was split into small tasks with dependencies (see
 5. The testing stage changed from a simulated report to a real `mvn test` run.
 6. A check against the assignment found gaps, which were then closed: a release entry
    gate, a fallback, a compliance rule and a task breakdown for each scenario.
+7. CI on every pull request, stage timeouts and retry backoff, and optional custom
+   aliases for the shortener, which was the brownfield change the scenario planned.
 
 Most effort went into orchestration, which the assignment names as the main
 differentiator.
