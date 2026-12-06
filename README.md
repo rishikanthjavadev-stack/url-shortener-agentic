@@ -38,7 +38,8 @@ Create a link:
       -H "Content-Type: application/json" \
       -d '{"url":"https://example.com"}'
 
-Optionally add `"expiresAt":"2030-01-01T00:00:00Z"`. Links expire after 30 days by default.
+Optionally add `"expiresAt":"2030-01-01T00:00:00Z"`, or `"alias":"my-docs"` (3 to 16 letters, digits, `-` or `_`;
+409 if taken). Links expire after 30 days by default.
 
 Follow it, then read its click count (replace CODE):
 
@@ -47,7 +48,7 @@ Follow it, then read its click count (replace CODE):
 
 | Method | Path | Responses |
 |---|---|---|
-| POST | /api/links | 201, 400, 401, 429 |
+| POST | /api/links | 201, 400, 401, 409, 429 |
 | GET | /api/links/{code}/stats | 200, 401, 404, 429 |
 | GET | /{code} | 302, 404, 410 |
 
@@ -61,7 +62,7 @@ Without `SHORTENER_API_KEY`, every `/api` request is refused. Data is kept in `.
 | Scenario | Requirement | What to look at |
 |---|---|---|
 | `greenfield` | Build a URL shortener with create, redirect and click analytics | The full flow, with approval at design and release |
-| `brownfield` | Add custom aliases to existing short links | The task list, then a design listing impacted files and the routing change. The change itself is not built |
+| `brownfield` | Add custom aliases to existing short links | The task list, then a design listing impacted files and the routing change. The pipeline plans the change but does not write it. Custom aliases were then implemented by hand in a separate pull request |
 | `ambiguous` | Make links safer | The requirements stage flags the ambiguity and proposes a reading for a person to approve |
 
 At each approval prompt:

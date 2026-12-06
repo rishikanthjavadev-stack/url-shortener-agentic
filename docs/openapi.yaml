@@ -26,8 +26,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LinkResponse'
-        '400': { description: Invalid request or a target that is not allowed }
+        '400': { description: Invalid request, a target that is not allowed, or a malformed or reserved alias }
         '401': { description: Missing or wrong API key }
+        '409': { description: Alias already taken }
         '429': { $ref: '#/components/responses/TooManyRequests' }
   /api/links/{code}/stats:
     get:
@@ -53,7 +54,7 @@ paths:
         - name: code
           in: path
           required: true
-          schema: { type: string, pattern: '^[A-Za-z0-9]{7}$' }
+          schema: { type: string, pattern: '^[A-Za-z0-9_-]{3,16}$' }
       responses:
         '302':
           description: Redirect
@@ -93,6 +94,10 @@ components:
           type: string
           format: date-time
           description: Must be in the future. Defaults to 30 days from now
+        alias:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{3,16}$'
+          description: Optional custom code. A generated 7-character code is used when omitted
     LinkResponse:
       type: object
       properties:

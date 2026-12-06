@@ -11,7 +11,7 @@ human approval at the risky points.
 |---|---|
 | Who can create links? | Anyone with an API key |
 | How long do links live? | 30 days unless the request sets another expiry |
-| Custom aliases? | Not in the first version |
+| Custom aliases? | Added later as an optional 3 to 16 character alias; 409 if taken. Generated codes are unchanged |
 | Same URL submitted twice? | A new code each time, so click counts stay separate |
 | What do analytics include? | Total clicks and last accessed time, no IP addresses |
 | Which URLs are blocked? | Non-http(s), localhost and private network addresses |
@@ -21,7 +21,7 @@ human approval at the risky points.
 
 | Method | Path | Result |
 |---|---|---|
-| POST | /api/links | 201 with short code; 400 bad URL; 401 no key; 429 rate limit |
+| POST | /api/links | 201 with short code; 400 bad URL or alias; 401 no key; 409 alias taken; 429 rate limit |
 | GET | /{code} | 302 redirect; 404 unknown; 410 expired |
 | GET | /api/links/{code}/stats | 200 with click count and last access |
 

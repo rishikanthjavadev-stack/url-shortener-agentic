@@ -22,7 +22,7 @@ public class LinkController {
 
     @PostMapping("/api/links")
     public ResponseEntity<LinkResponse> create(@Valid @RequestBody CreateLinkRequest request) {
-        Link link = service.create(request.url(), request.expiresAt());
+        Link link = service.create(request.url(), request.expiresAt(), request.alias());
         URI shortUrl = ServletUriComponentsBuilder.fromCurrentContextPath()
                 .path("/{code}")
                 .build(link.getCode());
@@ -36,7 +36,8 @@ public class LinkController {
     }
 
     // 302 rather than 301 so browsers keep coming back and clicks can be counted.
-    @GetMapping("/{code:[A-Za-z0-9]{7}}")
+    // Matches generated codes (7 characters) and custom aliases (3 to 16).
+    @GetMapping("/{code:[A-Za-z0-9_-]{3,16}}")
     public ResponseEntity<Void> redirect(@PathVariable String code) {
         Link link = service.visit(code);
         return ResponseEntity.status(HttpStatus.FOUND)
