@@ -43,6 +43,10 @@ public class UrlPolicy {
         if (name.startsWith("[")) {
             return isPublicAddress(name);
         }
+        // A single word such as "intranet" resolves inside private networks.
+        if (!name.contains(".")) {
+            return false;
+        }
         // Browsers read a numeric last label as an IPv4 address, including forms such as
         // 2130706433 or 0177.0.0.1, so only plain dotted decimal is accepted.
         String lastLabel = name.substring(name.lastIndexOf('.') + 1);

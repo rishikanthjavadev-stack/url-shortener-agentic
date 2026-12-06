@@ -57,7 +57,11 @@ public class ScenarioRunner {
                 case "n" -> state.reject(waiting, user);
                 case "c" -> {
                     System.out.print("New requirement: ");
-                    state.changeRequirement(console.nextLine(), user);
+                    if (console.hasNextLine()) {
+                        state.changeRequirement(console.nextLine(), user);
+                    } else {
+                        state.requestStop(user);
+                    }
                 }
                 case "s" -> state.requestStop(user);
                 default -> {

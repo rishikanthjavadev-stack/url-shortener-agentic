@@ -94,7 +94,9 @@ basic template is used and marked for review.
 
 - One shared API key. There are no users or per-link ownership.
 - The URL policy blocks local and private targets but does not resolve DNS, so a public
-  name pointing to a private address gets through.
+  name pointing to a private address gets through. Single-word hosts such as `intranet` are refused.
+- The short URL in a create response is built from the request's host header, so it is only as trustworthy as the proxy in front of the service.
+- Two requests generating the same random code at the same moment would make one fail with a server error. The unique column prevents a duplicate; a retry is not implemented. Custom aliases return 409 in that case.
 - The rate limit is per client address, in memory, and covers `/api/**` only. Redirects
   are not limited.
 - The hash chain shows edits to past entries. It does not stop someone who can rewrite

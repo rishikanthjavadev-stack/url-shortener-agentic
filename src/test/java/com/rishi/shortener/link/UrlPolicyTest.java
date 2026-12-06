@@ -21,7 +21,7 @@ class UrlPolicyTest {
         "ftp://example.com", "http://localhost:8080", "http://LOCALHOST./",
         "http://127.0.0.1", "http://127.1", "http://2130706433", "http://0x7f000001", "http://0177.0.0.1", "http://10.0.0.5",
         "http://169.254.169.254/latest", "http://[::1]/", "http://[fd00::1]/",
-        "http://printer.local", "http://user:pw@example.com", "https://example.com/a|b"
+        "http://printer.local", "http://intranet/wiki", "http://user:pw@example.com", "https://example.com/a|b"
     })
     void blocksUnsafeTargets(String url) {
         assertFalse(policy.isAllowed(url));
